@@ -57,7 +57,7 @@
   <header style="display:grid;gap:6px">
     <h1>品牌自主驗證碼測試台</h1>
     <p class="lead">模擬新架構的後台選項、開關寫入、前端判斷與極驗初始化。所有設定只存在這個分頁的記憶體，重新整理就清空。</p>
-    <p class="warn">captcha_id、key 只在本頁記憶體中使用，不會儲存或送到任何伺服器（極驗初始化除外：captcha_id 與 riskType 會送給極驗）。key 為選填：沒填時只送純類型字串。正式環境簽名一定要在後端，這頁只供測試。</p>
+    <p class="warn">captcha_id 只在本頁記憶體中使用，不會儲存，只會在初始化時送給極驗。本頁的 riskType 只送純類型字串（例如 <code>icon</code>），不簽名；正式環境由後端用 key 簽名後回傳。</p>
   </header>
 
   <div class="grid">
@@ -66,10 +66,6 @@
       <div class="field">
         <label for="cid">captcha_id（對應商戶 GEETEST_ID）</label>
         <input type="text" id="cid" autocomplete="off" spellcheck="false" placeholder="32 碼">
-      </div>
-      <div class="field">
-        <label for="ckey">captcha_key（選填，用來簽 riskType）</label>
-        <input type="password" id="ckey" autocomplete="off" placeholder="留空＝送純類型">
       </div>
       <h3>系統與模式</h3>
       <label class="row"><span><span class="name">geetest.enabled</span><br><span class="hint">GW_SYS_PARAMETER；關閉＝降級，極驗開關回報為關</span></span><input type="checkbox" id="sysGeetest" checked></label>
@@ -250,18 +246,6 @@ function decide(scene, sw, fe) {
   return { fe: "none", be: "不驗，直接發送" };
 }
 
-async function hmacHex(key, text) {
-  const enc = new TextEncoder();
-  const k = await crypto.subtle.importKey("raw", enc.encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = await crypto.subtle.sign("HMAC", k, enc.encode(text));
-  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-async function buildRiskType(type) {
-  const key = $("ckey").value.trim();
-  if (!key) return { value: type, signed: false };
-  const raw = [type, (Date.now() / 1000).toString(), crypto.randomUUID().replace(/-/g, "")].join("|");
-  return { value: raw + "|" + (await hmacHex(key, raw)), signed: true };
-}
 
 function drawBuiltin(kind) {
   const c = document.createElement("canvas");
@@ -338,10 +322,9 @@ async function run(scene) {
     if (!cid) { rows.push(["極驗", tag("bad", "請先填 captcha_id")]); renderResult(rows); return; }
     const params = { captchaId: cid, product: "bind" };
     if (fe.ver === "new" && isGeetestType(type)) {
-      const rt = await buildRiskType(type);
-      params.riskType = rt.value;
-      rows.push(["relay 回傳 riskType", `<span class="name">${rt.value}</span> ${rt.signed ? tag("info", "已簽名") : tag("warn", "純類型（未填 key）")}`]);
-      log(`呼叫 relay（模擬）scene=${scene} → riskType=${rt.value}`);
+      params.riskType = type;
+      rows.push(["riskType", `<span class="name">${type}</span> ${tag("warn", "純類型，未簽名")}`]);
+      log(`帶 riskType=${type}（正式環境由 relay 回傳簽名後的值）`);
     } else {
       const why = fe.ver === "old" ? "舊前端不呼叫 relay" : "CAPTCHA_TYPE 為空或非極驗值，不呼叫 relay";
       rows.push(["riskType", `不帶（${why}）→ 出現極驗後台預設類型`]);
