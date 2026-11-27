@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>品牌自主驗證碼測試台</title>
+<script src="https://static.geetest.com/v4/gt4.js"></script>
+<style>
+  :root {
+    --bg: #f5f6f8; --surface: #fff; --fg: #1d2330; --muted: #5d6677; --line: #dde1e8;
+    --accent: #2f5fd0; --accent-soft: #e7eefc; --ok: #1f7a4d; --ok-soft: #e3f3ea;
+    --warn: #a35a00; --warn-soft: #fbefdc; --bad: #b3261e; --bad-soft: #fbe4e2;
+    --mono: ui-monospace, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.6 -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 64px; display: grid; gap: 20px; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  h3 { font-size: 14px; margin: 12px 0 6px; color: var(--muted); }
+  p { margin: 0; }
+  .lead { color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; align-items: start; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; min-width: 0; }
+  .warn { background: var(--warn-soft); border-left: 3px solid var(--warn); padding: 8px 12px; border-radius: 0 6px 6px 0; }
+  label.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--line); }
+  label.row:last-child { border-bottom: none; }
+  .name { font-family: var(--mono); font-size: 12.5px; }
+  .hint { color: var(--muted); font-size: 12px; }
+  input[type=text], input[type=password], input[type=number], select {
+    font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--fg); min-width: 0;
+  }
+  input[type=text], input[type=password] { width: 100%; font-family: var(--mono); }
+  .field { display: grid; gap: 4px; margin-bottom: 10px; }
+  button { font: inherit; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+  button.ghost { background: var(--surface); color: var(--accent); }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; }
+  .tag.ok { background: var(--ok-soft); color: var(--ok); }
+  .tag.bad { background: var(--bad-soft); color: var(--bad); }
+  .tag.info { background: var(--accent-soft); color: var(--accent); }
+  .tag.warn { background: var(--warn-soft); color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  .tbl { overflow-x: auto; }
+  pre { margin: 0; background: #12151c; color: #d7dde8; padding: 12px; border-radius: 6px; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; word-break: break-all; max-height: 420px; overflow: auto; }
+  .stage { display: grid; gap: 10px; }
+  .builtin { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  canvas { border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+  .opt-row { display: grid; grid-template-columns: 70px 1fr; gap: 8px; align-items: center; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header style="display:grid;gap:6px">
+    <h1>品牌自主驗證碼測試台</h1>
+    <p class="lead">模擬新架構的後台選項、開關寫入、前端判斷與極驗初始化。所有設定只存在這個分頁的記憶體，重新整理就清空。</p>
+    <p class="warn">captcha_id、key 只在本頁記憶體中使用，不會儲存或送到任何伺服器（極驗初始化除外：captcha_id 與 riskType 會送給極驗）。key 為選填：沒填時只送純類型字串。正式環境簽名一定要在後端，這頁只供測試。</p>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <h2>1. 極驗設定</h2>
+      <div class="field">
+        <label for="cid">captcha_id（對應商戶 GEETEST_ID）</label>
+        <input type="text" id="cid" autocomplete="off" spellcheck="false" placeholder="32 碼">
+      </div>
+      <div class="field">
+        <label for="ckey">captcha_key（選填，用來簽 riskType）</label>
+        <input type="password" id="ckey" autocomplete="off" placeholder="留空＝送純類型">
+      </div>
+      <h3>系統與模式</h3>
+      <label class="row"><span><span class="name">geetest.enabled</span><br><span class="hint">GW_SYS_PARAMETER；關閉＝降級，極驗開關回報為關</span></span><input type="checkbox" id="sysGeetest" checked></label>
+      <label class="row"><span><span class="name">CAPTCHA_V2_ENABLED</span><br><span class="hint">新模式標記；只有後台讀，用來允許下方「後台選項」</span></span><input type="checkbox" id="v2" checked></label>
+      <label class="row"><span>連續登入失敗次數<br><span class="hint">對照 LOGIN_CAPTCHA_ATTEMPT_TIMES</span></span><span><input type="number" id="fails" value="0" min="0" style="width:70px"> / <input type="number" id="threshold" value="3" min="1" style="width:70px"></span></label>
+    </section>
+
+    <section class="card">
+      <h2>2. 後台選項（模擬 V3 新頁面）</h2>
+      <div class="opt-row"><label for="optRegister">註冊</label><select id="optRegister"></select></div>
+      <div class="opt-row"><label for="optLogin">登入</label><select id="optLogin"></select></div>
+      <div class="opt-row"><label for="optOtp">OTP</label><select id="optOtp"></select></div>
+      <label class="row"><span>登入選極驗時關閉 LOGINREQCAPTCHA3<br><span class="hint">待 PM 確認；未勾＝不動（目前暫定）</span></span><input type="checkbox" id="pmCloseReq"></label>
+      <div class="btns" style="margin-top:10px"><button id="applyBtn">儲存（寫入開關與樣式）</button></div>
+      <p class="hint" id="applyMsg" style="margin-top:8px"></p>
+    </section>
+
+    <section class="card">
+      <h2>3. 開關與參數（可手動改）</h2>
+      <label class="row"><span class="name">註冊欄位 captcha</span><input type="checkbox" id="sw_regField"></label>
+      <label class="row"><span class="name">GEETEST3</span><input type="checkbox" id="sw_GEETEST3"></label>
+      <label class="row"><span class="name">GEETESTLOGIN3</span><input type="checkbox" id="sw_GEETESTLOGIN3"></label>
+      <label class="row"><span class="name">GEETESTVCODE3</span><input type="checkbox" id="sw_GEETESTVCODE3"></label>
+      <label class="row"><span class="name">LOGINREQCAPTCHA3</span><input type="checkbox" id="sw_LOGINREQCAPTCHA3"></label>
+      <label class="row"><span class="name">LOGINCAPTCHA3</span><input type="checkbox" id="sw_LOGINCAPTCHA3" checked></label>
+      <label class="row"><span class="name">CAPTCHAMATH3</span><input type="checkbox" id="sw_CAPTCHAMATH3"></label>
+      <label class="row"><span><span class="name">CAPTCHA3</span> <span class="hint">只管重設密碼，本頁不使用</span></span><input type="checkbox" id="sw_CAPTCHA3" checked></label>
+      <h3>樣式（GW_PARAMETER，FE 群組）</h3>
+      <label class="row"><span class="name">CAPTCHA_TYPE_REGISTER</span><select id="tp_REGISTER"></select></label>
+      <label class="row"><span class="name">CAPTCHA_TYPE_LOGIN</span><select id="tp_LOGIN"></select></label>
+      <label class="row"><span class="name">CAPTCHA_TYPE_OTP</span><select id="tp_OTP"></select></label>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>4. 模擬前端</h2>
+    <div class="btns" style="margin-bottom:10px">
+      <label>前端版本
+        <select id="feVer">
+          <option value="new">新前端（帶 riskType、取圖帶 scene）</option>
+          <option value="old">舊前端（不帶 riskType、取圖不帶 scene）</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="feLoginSwitch" checked> 前端登入看 GEETESTLOGIN3（含 9ef93363；未勾＝看 GEETEST3）</label>
+    </div>
+    <div class="btns">
+      <button data-scene="register">註冊送出</button>
+      <button data-scene="login">登入</button>
+      <button data-scene="otp">發送 OTP</button>
+      <button class="ghost" id="clearLog">清空紀錄</button>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <h2>5. 判斷結果</h2>
+      <div class="tbl"><table id="result"><tbody><tr><td class="hint">按上方任一按鈕開始。</td></tr></tbody></table></div>
+      <div class="stage" id="stage" style="margin-top:12px"></div>
+    </section>
+    <section class="card">
+      <h2>6. 紀錄</h2>
+      <pre id="log">（空）</pre>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>選項對照（新頁面儲存時寫入）</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>場景</th><th>選項</th><th>寫入</th></tr></thead>
+      <tbody>
+        <tr><td>註冊</td><td>極驗六種</td><td>註冊欄位 captcha 開、GEETEST3 開、CAPTCHA_TYPE_REGISTER＝值、CAPTCHAMATH3 不動</td></tr>
+        <tr><td>註冊</td><td>內置純數字／算式</td><td>欄位開、GEETEST3 關、CAPTCHA_TYPE_REGISTER＝numeric／math、CAPTCHAMATH3 關／開</td></tr>
+        <tr><td>註冊</td><td>不驗證</td><td>欄位關、GEETEST3 關、CAPTCHA_TYPE_REGISTER 空</td></tr>
+        <tr><td>登入</td><td>極驗六種</td><td>GEETESTLOGIN3 開、LOGINREQCAPTCHA3 不動（待 PM）、CAPTCHA_TYPE_LOGIN＝值</td></tr>
+        <tr><td>登入</td><td>內置純數字／算式</td><td>GEETESTLOGIN3 關、LOGINREQCAPTCHA3 開、CAPTCHA_TYPE_LOGIN＝numeric／math（不寫 CAPTCHAMATH3）</td></tr>
+        <tr><td>登入</td><td>不驗證</td><td>GEETESTLOGIN3 關、LOGINREQCAPTCHA3 關、CAPTCHA_TYPE_LOGIN 空；LOGINCAPTCHA3 不動</td></tr>
+        <tr><td>OTP</td><td>極驗六種／不驗證</td><td>GEETESTVCODE3 開／關、CAPTCHA_TYPE_OTP＝值／空</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+</div>
+
+<script>
+const GEETEST_TYPES = [
+  ["slide", "滑動拼圖"], ["icon", "圖標點選"], ["nine", "九宮格"],
+  ["match", "消消樂"], ["winlinze", "五子棋"], ["ai", "不限制"],
+];
+const BUILTIN_TYPES = [["numeric", "內置純數字"], ["math", "內置算式"]];
+const isGeetestType = (v) => GEETEST_TYPES.some(([k]) => k === v);
+const isBuiltinType = (v) => v === "numeric" || v === "math";
+const $ = (id) => document.getElementById(id);
+
+function fillSelect(sel, withBuiltin, emptyLabel) {
+  const opts = [["", emptyLabel], ...GEETEST_TYPES, ...(withBuiltin ? BUILTIN_TYPES : [])];
+  sel.innerHTML = opts.map(([v, t]) => `<option value="${v}">${t}${v ? "（" + v + "）" : ""}</option>`).join("");
+}
+fillSelect($("optRegister"), true, "不驗證");
+fillSelect($("optLogin"), true, "不驗證");
+fillSelect($("optOtp"), false, "不驗證");
+fillSelect($("tp_REGISTER"), true, "空");
+fillSelect($("tp_LOGIN"), true, "空");
+fillSelect($("tp_OTP"), false, "空");
+
+const SW = ["regField", "GEETEST3", "GEETESTLOGIN3", "GEETESTVCODE3", "LOGINREQCAPTCHA3", "LOGINCAPTCHA3", "CAPTCHAMATH3", "CAPTCHA3"];
+const getSw = () => Object.fromEntries(SW.map((k) => [k, $("sw_" + k).checked]));
+const setSw = (k, v) => { $("sw_" + k).checked = v; };
+const getType = (scene) => $("tp_" + scene.toUpperCase()).value;
+const setType = (scene, v) => { $("tp_" + scene.toUpperCase()).value = v; };
+
+const logEl = $("log");
+function log(msg) {
+  const t = new Date().toLocaleTimeString();
+  logEl.textContent = (logEl.textContent === "（空）" ? "" : logEl.textContent + "\n") + `[${t}] ${msg}`;
+  logEl.scrollTop = logEl.scrollHeight;
+}
+$("clearLog").onclick = () => { logEl.textContent = "（空）"; };
+
+// 2. 後台儲存：依選項寫入舊開關與樣式
+$("applyBtn").onclick = () => {
+  if (!$("v2").checked) {
+    $("applyMsg").textContent = "舊模式（CAPTCHA_V2_ENABLED 關）：新頁面不可用，請直接在第 3 區改開關。";
+    return;
+  }
+  const changes = [];
+  const set = (k, v) => { if (getSw()[k] !== v) changes.push(`${k}: ${getSw()[k] ? "開" : "關"} → ${v ? "開" : "關"}`); setSw(k, v); };
+  const typ = (s, v) => { if (getType(s) !== v) changes.push(`CAPTCHA_TYPE_${s.toUpperCase()}: ${getType(s) || "空"} → ${v || "空"}`); setType(s, v); };
+
+  const r = $("optRegister").value;
+  if (isGeetestType(r)) { set("regField", true); set("GEETEST3", true); typ("register", r); }
+  else if (isBuiltinType(r)) { set("regField", true); set("GEETEST3", false); typ("register", r); set("CAPTCHAMATH3", r === "math"); }
+  else { set("regField", false); set("GEETEST3", false); typ("register", ""); }
+
+  const l = $("optLogin").value;
+  if (isGeetestType(l)) { set("GEETESTLOGIN3", true); if ($("pmCloseReq").checked) set("LOGINREQCAPTCHA3", false); typ("login", l); }
+  else if (isBuiltinType(l)) { set("GEETESTLOGIN3", false); set("LOGINREQCAPTCHA3", true); typ("login", l); }
+  else { set("GEETESTLOGIN3", false); set("LOGINREQCAPTCHA3", false); typ("login", ""); }
+
+  const o = $("optOtp").value;
+  if (isGeetestType(o)) { set("GEETESTVCODE3", true); typ("otp", o); }
+  else { set("GEETESTVCODE3", false); typ("otp", ""); }
+
+  $("applyMsg").textContent = changes.length ? `已寫入 ${changes.length} 項變更。` : "沒有變更。";
+  log("後台儲存：" + (changes.length ? "\n  " + changes.join("\n  ") : "沒有變更"));
+};
+
+// 降級：geetest.enabled 關閉時，極驗開關回報為關
+function effectiveSwitches() {
+  const s = getSw();
+  if (!$("sysGeetest").checked) {
+    return { ...s, GEETEST3: false, GEETESTLOGIN3: false, GEETESTVCODE3: false, degraded: true };
+  }
+  return { ...s, degraded: false };
+}
+
+function decide(scene, sw, fe) {
+  const fails = Number($("fails").value) || 0;
+  const threshold = Number($("threshold").value) || 1;
+  const overThreshold = sw.LOGINCAPTCHA3 && fails >= threshold;
+  if (scene === "register") {
+    if (!sw.regField) return { fe: "none", be: "不驗（註冊欄位 captcha 停用）" };
+    if (sw.GEETEST3) return { fe: "geetest", be: "驗極驗" };
+    return { fe: "builtin", be: "驗內置" };
+  }
+  if (scene === "login") {
+    const feGeetest = fe.loginSwitch ? sw.GEETESTLOGIN3 : sw.GEETEST3;
+    const feBuiltin = sw.LOGINREQCAPTCHA3 || overThreshold;
+    let be;
+    if (sw.GEETESTLOGIN3) be = "驗極驗（略過內置）";
+    else if (sw.LOGINREQCAPTCHA3) be = "每次驗內置";
+    else if (overThreshold) be = `失敗 ${fails} 次已達門檻 ${threshold}，驗內置`;
+    else if (sw.LOGINCAPTCHA3) be = `不驗（失敗 ${fails} 次，未達門檻 ${threshold}）`;
+    else be = "不驗";
+    const feMode = feGeetest && feBuiltin ? "both" : feGeetest ? "geetest" : feBuiltin ? "builtin" : "none";
+    const mismatch = feGeetest !== sw.GEETESTLOGIN3;
+    return { fe: feMode, be, mismatch };
+  }
+  if (sw.GEETESTVCODE3) return { fe: "geetest", be: "發送前驗極驗" };
+  return { fe: "none", be: "不驗，直接發送" };
+}
+
+async function hmacHex(key, text) {
+  const enc = new TextEncoder();
+  const k = await crypto.subtle.importKey("raw", enc.encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", k, enc.encode(text));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function buildRiskType(type) {
+  const key = $("ckey").value.trim();
+  if (!key) return { value: type, signed: false };
+  const raw = [type, (Date.now() / 1000).toString(), crypto.randomUUID().replace(/-/g, "")].join("|");
+  return { value: raw + "|" + (await hmacHex(key, raw)), signed: true };
+}
+
+function drawBuiltin(kind) {
+  const c = document.createElement("canvas");
+  c.width = 140; c.height = 44;
+  const g = c.getContext("2d");
+  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+  for (let i = 0; i < 6; i++) {
+    g.strokeStyle = `hsl(${Math.random() * 360},40%,75%)`;
+    g.beginPath(); g.moveTo(Math.random() * 140, Math.random() * 44); g.lineTo(Math.random() * 140, Math.random() * 44); g.stroke();
+  }
+  let text, answer;
+  if (kind === "math") {
+    const a = 1 + Math.floor(Math.random() * 9), b = 1 + Math.floor(Math.random() * 9);
+    const plus = Math.random() < 0.5 || a < b;
+    text = `${a} ${plus ? "+" : "-"} ${b} = ?`; answer = String(plus ? a + b : a - b);
+  } else {
+    text = String(Math.floor(1000 + Math.random() * 9000)); answer = text;
+  }
+  g.fillStyle = "#1d2330"; g.font = "bold 22px monospace"; g.textBaseline = "middle";
+  g.fillText(text, 12, 23);
+  return { canvas: c, answer, text };
+}
+
+function builtinKind(scene, sw, fe) {
+  const t = getType(scene);
+  if (fe.ver === "new" && isBuiltinType(t)) return { kind: t, why: `取圖帶 scene=${scene}，CAPTCHA_TYPE_${scene.toUpperCase()}=${t}` };
+  const why = fe.ver === "new" ? `CAPTCHA_TYPE_${scene.toUpperCase()} 不是內置值，看 CAPTCHAMATH3` : "舊前端不帶 scene，看 CAPTCHAMATH3";
+  if (sw.CAPTCHAMATH3) return { kind: Math.random() < 0.6 ? "math" : "numeric", why: why + "（開：約 60% 算式）" };
+  return { kind: "numeric", why: why + "（關：純數字）" };
+}
+
+let currentCaptcha = null;
+function renderResult(rows) {
+  $("result").innerHTML = "<tbody>" + rows.map(([k, v]) => `<tr><th style="width:38%">${k}</th><td>${v}</td></tr>`).join("") + "</tbody>";
+}
+const tag = (cls, t) => `<span class="tag ${cls}">${t}</span>`;
+
+async function run(scene) {
+  if (currentCaptcha) { try { currentCaptcha.destroy(); } catch (e) {} currentCaptcha = null; }
+  const stage = $("stage"); stage.innerHTML = "";
+  const fe = { ver: $("feVer").value, loginSwitch: $("feLoginSwitch").checked };
+  const sw = effectiveSwitches();
+  const d = decide(scene, sw, fe);
+  const sceneName = { register: "註冊", login: "登入", otp: "OTP" }[scene];
+  const type = getType(scene);
+  const feLabel = { none: tag("info", "不顯示"), geetest: tag("ok", "極驗"), builtin: tag("ok", "內置"), both: tag("warn", "極驗＋內置輸入框") }[d.fe];
+  const rows = [
+    ["場景", sceneName],
+    ["降級", sw.degraded ? tag("warn", "geetest.enabled 關閉：極驗開關回報為關") : tag("ok", "正常")],
+    ["前端顯示", feLabel],
+    ["後端（wps-v1）判斷", d.be],
+    [`CAPTCHA_TYPE_${scene.toUpperCase()}`, type || "空"],
+  ];
+  if (d.mismatch) rows.push(["注意", tag("bad", "前端看 GEETEST3、後端看 GEETESTLOGIN3，兩者不一致")]);
+  log(`${sceneName}：前端=${d.fe}，後端=${d.be}${sw.degraded ? "（降級）" : ""}`);
+
+  const showGeetest = d.fe === "geetest" || d.fe === "both";
+  const showBuiltin = d.fe === "builtin" || d.fe === "both";
+
+  if (showBuiltin) {
+    const bk = builtinKind(scene, sw, fe);
+    const img = drawBuiltin(bk.kind);
+    rows.push(["內置種類", `${bk.kind === "math" ? "算式" : "純數字"}（${bk.why}）`]);
+    const box = document.createElement("div"); box.className = "builtin";
+    const input = document.createElement("input"); input.type = "text"; input.placeholder = "輸入驗證碼"; input.style.width = "120px"; input.id = "builtinInput";
+    const btn = document.createElement("button"); btn.textContent = "送出內置";
+    btn.onclick = () => log(`內置驗證碼：${input.value.trim() === img.answer ? "正確" : "錯誤"}（答案 ${img.answer}）`);
+    box.append(img.canvas, input, btn); stage.append(box);
+    log(`內置圖：${bk.kind}，${bk.why}`);
+  }
+
+  if (showGeetest) {
+    const cid = $("cid").value.trim();
+    if (!cid) { rows.push(["極驗", tag("bad", "請先填 captcha_id")]); renderResult(rows); return; }
+    const params = { captchaId: cid, product: "bind" };
+    if (fe.ver === "new" && isGeetestType(type)) {
+      const rt = await buildRiskType(type);
+      params.riskType = rt.value;
+      rows.push(["relay 回傳 riskType", `<span class="name">${rt.value}</span> ${rt.signed ? tag("info", "已簽名") : tag("warn", "純類型（未填 key）")}`]);
+      log(`呼叫 relay（模擬）scene=${scene} → riskType=${rt.value}`);
+    } else {
+      const why = fe.ver === "old" ? "舊前端不呼叫 relay" : "CAPTCHA_TYPE 為空或非極驗值，不呼叫 relay";
+      rows.push(["riskType", `不帶（${why}）→ 出現極驗後台預設類型`]);
+      log(`不帶 riskType：${why}`);
+    }
+    renderResult(rows);
+    if (typeof initGeetest4 !== "function") { log("gt4.js 未載入，無法初始化極驗"); return; }
+    initGeetest4(params, (cap) => {
+      currentCaptcha = cap;
+      cap.onReady(() => { log("極驗 onReady"); cap.showCaptcha(); })
+        .onSuccess(() => { log("極驗 onSuccess " + JSON.stringify(cap.getValidate())); log("（實際驗證由後端用 GEETEST_KEY 呼叫 /validate；本頁不做）"); })
+        .onFail((f) => log("極驗 onFail " + JSON.stringify(f)))
+        .onError((e) => log("極驗 onError " + JSON.stringify(e)))
+        .onClose(() => log("極驗 onClose"));
+    });
+    return;
+  }
+  renderResult(rows);
+}
+
+document.querySelectorAll("button[data-scene]").forEach((b) => { b.onclick = () => run(b.dataset.scene); });
+</script>
+</body>
+</html>
