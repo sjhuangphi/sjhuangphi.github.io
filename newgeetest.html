@@ -73,7 +73,7 @@
       </div>
       <h3>系統與模式</h3>
       <label class="row"><span><span class="name">geetest.enabled</span><br><span class="hint">GW_SYS_PARAMETER；關閉＝降級，極驗開關回報為關</span></span><input type="checkbox" id="sysGeetest" checked></label>
-      <label class="row"><span><span class="name">CAPTCHACUSTOM3</span><br><span class="hint">新模式模組開關；後台與 relay 讀，前端不讀。關閉時新頁面不可用、relay 拒絕簽名</span></span><input type="checkbox" id="v2" checked></label>
+      <label class="row"><span><span class="name">CAPTCHACUSTOM3</span><br><span class="hint">新模式模組開關；只有後台讀（關閉時新頁面不可用）；relay、前端都不讀</span></span><input type="checkbox" id="v2" checked></label>
       <label class="row"><span>連續登入失敗次數<br><span class="hint">對照 LOGIN_CAPTCHA_ATTEMPT_TIMES</span></span><span><input type="number" id="fails" value="0" min="0" style="width:70px"> / <input type="number" id="threshold" value="3" min="1" style="width:70px"></span></label>
     </section>
 
@@ -347,12 +347,6 @@ async function run(scene) {
       if (type.includes(",")) {
         rows.push(["隨機挑選", `從 <span class="name">${type}</span> 挑中 <span class="name">${picked}</span>`]);
         log(`清單 ${type} → 隨機挑中 ${picked}`);
-      }
-      if (!$("v2").checked) {
-        rows.push(["relay", tag("bad", "CAPTCHACUSTOM3 關，relay 拒絕簽名 → 讓使用者重試")]);
-        log(`relay 拒絕：商戶 CAPTCHACUSTOM3 關（scene=${scene}，type=${picked}）`);
-        renderResult(rows);
-        return;
       }
       const rt = await buildRiskType(picked);
       params.riskType = rt.value;
